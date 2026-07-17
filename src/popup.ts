@@ -43,6 +43,12 @@ import {
   nthOptionContainer,
   nthIndexInput,
   nthIndexError,
+  spacingContainer,
+  spacingSelect,
+  instantTargetContainer,
+  instantTargetSelect,
+  jitterContainer,
+  jitterCheckbox,
 } from './popup/dom';
 import browser from 'webextension-polyfill';
 import { ClickItem, DraftItem, Preset, StorageData } from './types';
@@ -142,6 +148,12 @@ function closeForm() {
   nthOptionContainer.style.display = 'none';
   nthIndexInput.value = '';
   nthIndexError.style.display = 'none';
+  spacingContainer.style.display = 'none';
+  spacingSelect.value = 'instant';
+  instantTargetContainer.style.display = '';
+  instantTargetSelect.value = 'all';
+  jitterContainer.style.display = 'none';
+  jitterCheckbox.checked = false;
   toggleSelectorPlaceholder();
   selectorError.style.display = 'none';
 }
@@ -161,6 +173,12 @@ pickBtn.addEventListener('click', () => {
         interval: itemIntervalInput.value,
         editId: editIdInput.value,
         nthIndex: matchTypeObj.value === 'nth' ? parseInt(nthIndexInput.value, 10) || 1 : undefined,
+        spacing: matchTypeObj.value === 'all' ? (spacingSelect.value as 'instant' | 'evenly') : undefined,
+        instantTarget:
+          matchTypeObj.value === 'all' && spacingSelect.value === 'instant'
+            ? (instantTargetSelect.value as 'all' | 'beginning' | 'middle' | 'end')
+            : undefined,
+        jitter: matchTypeObj.value === 'all' && spacingSelect.value === 'evenly' ? jitterCheckbox.checked : undefined,
       },
     })
     .then(() => {
@@ -261,6 +279,15 @@ function createListItem(item: ClickItem): HTMLElement {
         } else {
           nthOptionContainer.style.display = 'none';
           nthIndexInput.value = '';
+        }
+        if (item.matchType === 'all') {
+          spacingContainer.style.display = 'block';
+          spacingSelect.value = item.spacing || 'instant';
+          toggleSpacingOptions();
+          instantTargetSelect.value = item.instantTarget || 'all';
+          jitterCheckbox.checked = !!item.jitter;
+        } else {
+          spacingContainer.style.display = 'none';
         }
         selectorInput.value = item.selector || '';
         customNameInput.value = item.customName || '';
@@ -799,7 +826,25 @@ matchTypeObj.addEventListener('change', () => {
     nthOptionContainer.style.display = 'none';
     nthIndexError.style.display = 'none';
   }
+  if (matchTypeObj.value === 'all') {
+    spacingContainer.style.display = 'block';
+    toggleSpacingOptions();
+  } else {
+    spacingContainer.style.display = 'none';
+  }
 });
+
+function toggleSpacingOptions() {
+  if (spacingSelect.value === 'evenly') {
+    instantTargetContainer.style.display = 'none';
+    jitterContainer.style.display = 'block';
+  } else {
+    instantTargetContainer.style.display = '';
+    jitterContainer.style.display = 'none';
+  }
+}
+
+spacingSelect.addEventListener('change', toggleSpacingOptions);
 
 addUpdateBtn.addEventListener('click', () => {
   const type = elementTypeObj.value;
@@ -831,6 +876,11 @@ addUpdateBtn.addEventListener('click', () => {
   }
   nthIndexError.style.display = 'none';
 
+  const spacingVal = match === 'all' ? (spacingSelect.value as 'instant' | 'evenly') : undefined;
+  const instantTargetVal =
+    spacingVal === 'instant' ? (instantTargetSelect.value as 'all' | 'beginning' | 'middle' | 'end') : undefined;
+  const jitterVal = spacingVal === 'evenly' && jitterCheckbox.checked;
+
   const editId = editIdInput.value;
   if (editId) {
     const item = state.items.find((i) => i.id == editId);
@@ -843,6 +893,9 @@ addUpdateBtn.addEventListener('click', () => {
       item.targetText = txt;
       item.matchPattern = pattern;
       item.interval = spd;
+      item.spacing = spacingVal;
+      item.instantTarget = instantTargetVal;
+      item.jitter = jitterVal || undefined;
     }
   } else {
     state.items.push({
@@ -855,6 +908,9 @@ addUpdateBtn.addEventListener('click', () => {
       targetText: txt,
       matchPattern: pattern,
       interval: spd,
+      spacing: spacingVal,
+      instantTarget: instantTargetVal,
+      jitter: jitterVal || undefined,
       enabled: true,
     });
   }
@@ -1106,6 +1162,15 @@ browser.storage.local
         } else {
           nthOptionContainer.style.display = 'none';
           nthIndexInput.value = '';
+        }
+        if (res.draftItem.matchType === 'all') {
+          spacingContainer.style.display = 'block';
+          spacingSelect.value = res.draftItem.spacing || 'instant';
+          toggleSpacingOptions();
+          instantTargetSelect.value = res.draftItem.instantTarget || 'all';
+          jitterCheckbox.checked = !!res.draftItem.jitter;
+        } else {
+          spacingContainer.style.display = 'none';
         }
         customNameInput.value = res.draftItem.customName || '';
         targetTextInput.value = res.draftItem.targetText || '';

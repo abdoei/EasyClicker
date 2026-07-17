@@ -49,3 +49,10 @@ export const pickBtn = document.getElementById('pickBtn') as HTMLButtonElement;
 export const nthOptionContainer = document.getElementById('nthOptionContainer') as HTMLElement;
 export const nthIndexInput = document.getElementById('nthIndex') as HTMLInputElement;
 export const nthIndexError = document.getElementById('nthIndexError') as HTMLElement;
+
+export const spacingContainer = document.getElementById('spacingContainer') as HTMLElement;
+export const spacingSelect = document.getElementById('spacing') as HTMLSelectElement;
+export const instantTargetContainer = document.getElementById('instantTargetContainer') as HTMLElement;
+export const instantTargetSelect = document.getElementById('instantTarget') as HTMLSelectElement;
+export const jitterContainer = document.getElementById('jitterContainer') as HTMLElement;
+export const jitterCheckbox = document.getElementById('jitter') as HTMLInputElement;

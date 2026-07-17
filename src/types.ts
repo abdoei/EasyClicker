@@ -50,4 +50,7 @@ export interface DraftItem {
   interval: string;
   editId: string;
   nthIndex?: number;
+  spacing?: ClickSpacing;
+  instantTarget?: InstantClickTarget;
+  jitter?: boolean;
 }

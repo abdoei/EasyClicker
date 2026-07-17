@@ -40,6 +40,24 @@ describe('UI Functions', () => {
         <div id="nthIndexError"></div>
       </div>
 
+      <div id="spacingContainer" style="display: none;">
+        <select id="spacing">
+          <option value="instant">Instant</option>
+          <option value="evenly">Evenly Spaced</option>
+        </select>
+        <div id="instantTargetContainer">
+          <select id="instantTarget">
+            <option value="all">All</option>
+            <option value="beginning">Beginning</option>
+            <option value="middle">Middle</option>
+            <option value="end">End</option>
+          </select>
+        </div>
+        <div id="jitterContainer" style="display: none;">
+          <input type="checkbox" id="jitter">
+        </div>
+      </div>
+
       <button id="toggleFormBtn"></button>
       <button id="cancelFormBtn"></button>
       <button id="addUpdateBtn"></button>

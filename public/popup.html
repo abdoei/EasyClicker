@@ -717,6 +717,51 @@
         <div id="nthIndexError" class="error">A valid positive integer index is required.</div>
       </div>
 
+      <div id="spacingContainer" style="display: none;">
+        <div class="flex-row">
+          <div class="field">
+            <label for="spacing">
+              Click Mode
+              <div class="tooltip-wrapper align-left">
+                <span class="tooltip-icon">?</span>
+                <div class="tooltip-text">How to handle all matched elements. Instant clicks them at once, Evenly spaces them across the interval.</div>
+              </div>
+            </label>
+            <select id="spacing">
+              <option value="instant">Instant</option>
+              <option value="evenly">Evenly Spaced</option>
+            </select>
+          </div>
+
+          <div class="field" id="instantTargetContainer">
+            <label for="instantTarget">
+              Instant Target
+              <div class="tooltip-wrapper align-left">
+                <span class="tooltip-icon">?</span>
+                <div class="tooltip-text">When using Instant mode, which element to target within the interval.</div>
+              </div>
+            </label>
+            <select id="instantTarget">
+              <option value="all">All (at start)</option>
+              <option value="beginning">Beginning</option>
+              <option value="middle">Middle</option>
+              <option value="end">End</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field" id="jitterContainer" style="display: none;">
+          <label for="jitter">
+            <input type="checkbox" id="jitter">
+            Random Jitter (±20%)
+            <div class="tooltip-wrapper align-left">
+              <span class="tooltip-icon">?</span>
+              <div class="tooltip-text">Add a random ±20% variation to each click interval to avoid automation detection.</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
       <div class="field">
         <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 4px;">
           <label for="selector" style="margin-bottom: 0;">
