@@ -13,6 +13,7 @@ import {
   itemIntervalInput,
   intervalInput,
   autoStartCheckbox,
+  globalJitterCheckbox,
   addUpdateBtn,
   editIdInput,
   elementList,
@@ -936,6 +937,10 @@ filterDomainCheckbox.addEventListener('change', () => {
   renderPresets();
 });
 
+globalJitterCheckbox.addEventListener('change', () => {
+  browser.storage.local.set({ globalJitter: globalJitterCheckbox.checked });
+});
+
 intervalInput.addEventListener('input', () => {
   let val = intervalInput.value.trim();
   if (val.startsWith('.')) {
@@ -1122,6 +1127,10 @@ browser.storage.local
 
     if (res.filterDomain !== undefined) {
       filterDomainCheckbox.checked = res.filterDomain as boolean;
+    }
+
+    if (res.globalJitter !== undefined) {
+      globalJitterCheckbox.checked = res.globalJitter as boolean;
     }
 
     state.globalStartTime = (res.startTime as number) || Date.now();

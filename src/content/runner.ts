@@ -221,90 +221,95 @@ export function startClicker() {
   state.sequenceId++;
   const mySequenceId = state.sequenceId;
 
-  browser.storage.local.get(['items', 'interval', 'runMode']).then(async (res: Partial<StorageData>) => {
-    if (mySequenceId !== state.sequenceId) return;
+  browser.storage.local
+    .get(['items', 'interval', 'runMode', 'globalJitter'])
+    .then(async (res: Partial<StorageData>) => {
+      if (mySequenceId !== state.sequenceId) return;
 
-    const items = (res.items || []) as ClickItem[];
-    const globalIntervalMs = (parseFloat(res.interval || '1') || 1) * 1000;
-    const runMode = res.runMode || 'sequence';
-    state.currentRunMode = runMode;
+      const items = (res.items || []) as ClickItem[];
+      const globalIntervalMs = (parseFloat(res.interval || '1') || 1) * 1000;
+      const runMode = res.runMode || 'sequence';
+      const globalJitter = !!res.globalJitter;
+      state.currentRunMode = runMode;
 
-    if (runMode === 'parallel') {
-      items.forEach((item) => {
-        if (item.enabled) {
-          const itemIntervalMs =
-            item.interval && !isNaN(parseFloat(item.interval)) ? parseFloat(item.interval) * 1000 : globalIntervalMs;
-
-          if (item.matchType === 'all') {
-            const elements = getMatchedElements(item);
-            if (elements.length > 0) {
-              clickAllElements(
-                elements,
-                itemIntervalMs,
-                item.spacing || 'evenly',
-                item.instantTarget,
-                item.jitter,
-                () => false,
-                (id) => {
-                  state.itemIntervalIds.push(id);
-                },
-              );
-            }
-          } else {
-            const id = timer.setInterval(() => processItem(item), itemIntervalMs);
-            state.itemIntervalIds.push(id);
-          }
-        }
-      });
-    } else {
-      while (state.isRunning && !state.sequenceStopFlag && mySequenceId === state.sequenceId) {
-        let processedAny = false;
-        for (let i = 0; i < items.length; i++) {
-          if (!state.isRunning || state.sequenceStopFlag || mySequenceId !== state.sequenceId) break;
-          const item = items[i];
-          if (item.enabled && canProcessItem(item)) {
-            processedAny = true;
+      if (runMode === 'parallel') {
+        items.forEach((item) => {
+          if (item.enabled) {
             const itemIntervalMs =
               item.interval && !isNaN(parseFloat(item.interval)) ? parseFloat(item.interval) * 1000 : globalIntervalMs;
-
-            browser.storage.local.set({ activeSequenceItemId: item.id, activeSequenceItemStart: Date.now() });
 
             if (item.matchType === 'all') {
               const elements = getMatchedElements(item);
               if (elements.length > 0) {
-                await clickAllElements(
+                clickAllElements(
                   elements,
                   itemIntervalMs,
                   item.spacing || 'evenly',
                   item.instantTarget,
-                  item.jitter,
-                  () => !state.isRunning || state.sequenceStopFlag || mySequenceId !== state.sequenceId,
-                  (id, resolve) => {
-                    state.currentSequenceIntervalId = id;
-                    state.currentSequenceResolve = resolve;
+                  item.jitter ?? globalJitter,
+                  () => false,
+                  (id) => {
+                    state.itemIntervalIds.push(id);
                   },
                 );
               }
             } else {
-              clickElement(item);
-              await new Promise<void>((resolve) => {
-                state.currentSequenceResolve = resolve;
-                state.currentSequenceTimer = timer.setTimeout(resolve, itemIntervalMs);
-              });
-              if (state.currentSequenceResolve) state.currentSequenceResolve = null;
+              const id = timer.setInterval(() => processItem(item), itemIntervalMs);
+              state.itemIntervalIds.push(id);
             }
           }
-        }
-        if (!processedAny) {
-          await new Promise<void>((resolve) => {
-            state.currentSequenceResolve = resolve;
-            state.currentSequenceTimer = timer.setTimeout(resolve, 1000);
-          });
-          if (state.currentSequenceResolve) state.currentSequenceResolve = null;
+        });
+      } else {
+        while (state.isRunning && !state.sequenceStopFlag && mySequenceId === state.sequenceId) {
+          let processedAny = false;
+          for (let i = 0; i < items.length; i++) {
+            if (!state.isRunning || state.sequenceStopFlag || mySequenceId !== state.sequenceId) break;
+            const item = items[i];
+            if (item.enabled && canProcessItem(item)) {
+              processedAny = true;
+              const itemIntervalMs =
+                item.interval && !isNaN(parseFloat(item.interval))
+                  ? parseFloat(item.interval) * 1000
+                  : globalIntervalMs;
+
+              browser.storage.local.set({ activeSequenceItemId: item.id, activeSequenceItemStart: Date.now() });
+
+              if (item.matchType === 'all') {
+                const elements = getMatchedElements(item);
+                if (elements.length > 0) {
+                  await clickAllElements(
+                    elements,
+                    itemIntervalMs,
+                    item.spacing || 'evenly',
+                    item.instantTarget,
+                    item.jitter ?? globalJitter,
+                    () => !state.isRunning || state.sequenceStopFlag || mySequenceId !== state.sequenceId,
+                    (id, resolve) => {
+                      state.currentSequenceIntervalId = id;
+                      state.currentSequenceResolve = resolve;
+                    },
+                  );
+                }
+              } else {
+                clickElement(item);
+                await new Promise<void>((resolve) => {
+                  state.currentSequenceResolve = resolve;
+                  state.currentSequenceTimer = timer.setTimeout(resolve, itemIntervalMs);
+                });
+                if (state.currentSequenceResolve) state.currentSequenceResolve = null;
+              }
+            }
+          }
+          if (!processedAny) {
+            await new Promise<void>((resolve) => {
+              state.currentSequenceResolve = resolve;
+              state.currentSequenceTimer = timer.setTimeout(resolve, 1000);
+            });
+            if (state.currentSequenceResolve) state.currentSequenceResolve = null;
+          }
         }
       }
-    }
-  });
+    });
 }
 
 export function stopClicker() {

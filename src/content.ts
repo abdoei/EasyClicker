@@ -67,7 +67,7 @@ browser.storage.onChanged.addListener((changes: Record<string, { newValue?: unkn
     }
     needsOverlayUpdate = true;
   } else if (state.isRunning) {
-    if (changes.items || changes.interval || changes.runMode) {
+    if (changes.items || changes.interval || changes.runMode || changes.globalJitter) {
       startClicker();
     }
   }

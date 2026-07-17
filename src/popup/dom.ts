@@ -12,6 +12,7 @@ export const matchPatternInput = document.getElementById('matchPattern') as HTML
 export const itemIntervalInput = document.getElementById('itemInterval') as HTMLInputElement;
 export const intervalInput = document.getElementById('interval') as HTMLInputElement;
 export const autoStartCheckbox = document.getElementById('autoStart') as HTMLInputElement;
+export const globalJitterCheckbox = document.getElementById('globalJitter') as HTMLInputElement;
 export const addUpdateBtn = document.getElementById('addUpdateBtn') as HTMLButtonElement;
 export const editIdInput = document.getElementById('editId') as HTMLInputElement;
 export const elementList = document.getElementById('elementList') as HTMLElement;

@@ -39,6 +39,7 @@ export interface StorageData {
   activeSequenceItemId: string | null;
   activeSequenceItemStart: number;
   overlayPositions: Record<string, { x: number; y: number }>;
+  globalJitter: boolean;
 }
 
 export interface DraftItem {

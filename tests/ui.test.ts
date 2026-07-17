@@ -31,6 +31,7 @@ describe('UI Functions', () => {
       <input type="number" id="itemInterval">
       <input type="number" id="interval">
       <input type="checkbox" id="autoStart">
+      <input type="checkbox" id="globalJitter">
       <input type="checkbox" id="filterDomain">
       <input type="text" id="presetNameInput">
       <input type="text" id="presetMatchPatternInput">
@@ -95,6 +96,7 @@ describe('UI Functions', () => {
       isRunning: false,
       interval: '1',
       runMode: 'sequence',
+      globalJitter: false,
     });
   });
 
