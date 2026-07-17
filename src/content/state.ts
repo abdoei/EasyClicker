@@ -10,6 +10,7 @@ export const state = {
 
   sequenceStopFlag: false,
   currentSequenceTimer: null as number | null,
+  currentSequenceIntervalId: null as number | null,
   currentSequenceResolve: null as (() => void) | null,
   sequenceId: 0,
   currentRunMode: 'sequence',

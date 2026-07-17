@@ -1,3 +1,6 @@
+export type ClickSpacing = 'instant' | 'evenly';
+export type InstantClickTarget = 'all' | 'beginning' | 'middle' | 'end';
+
 export interface ClickItem {
   id: string;
   type: string;
@@ -9,6 +12,9 @@ export interface ClickItem {
   interval?: string;
   enabled: boolean;
   nthIndex?: number;
+  spacing?: ClickSpacing;
+  instantTarget?: InstantClickTarget;
+  jitter?: boolean;
 }
 
 export interface Preset {

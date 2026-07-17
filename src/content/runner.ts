@@ -1,7 +1,7 @@
 import browser from 'webextension-polyfill';
 import { state } from './state';
 import { matchPatternToRegExp } from '../utils';
-import { ClickItem, StorageData } from '../types';
+import { ClickItem, ClickSpacing, InstantClickTarget, StorageData } from '../types';
 
 class WorkerTimer {
   private worker: Worker | null = null;
@@ -94,15 +94,15 @@ class WorkerTimer {
 
 const timer = new WorkerTimer();
 
-export function clickElement(item: ClickItem): void {
+export function getMatchedElements(item: ClickItem): HTMLElement[] {
   const finalSelector = item.type === 'any' ? item.selector : item.type + (item.selector || '');
-  if (!finalSelector) return;
+  if (!finalSelector) return [];
 
   let elements;
   try {
     elements = Array.from(document.querySelectorAll(finalSelector));
   } catch (_e) {
-    return;
+    return [];
   }
 
   if (item.targetText) {
@@ -114,20 +114,25 @@ export function clickElement(item: ClickItem): void {
     });
   }
 
+  return elements;
+}
+
+export function clickElement(item: ClickItem): void {
+  const elements = getMatchedElements(item);
   if (elements.length === 0) return;
 
   const matchType = item.matchType || 'first';
 
   if (matchType === 'first') {
-    (elements[0] as HTMLElement).click();
+    elements[0].click();
   } else if (matchType === 'last') {
-    (elements[elements.length - 1] as HTMLElement).click();
+    elements[elements.length - 1].click();
   } else if (matchType === 'all') {
-    elements.forEach((el) => (el as HTMLElement).click());
+    elements.forEach((el) => el.click());
   } else if (matchType === 'nth') {
     const idx = (item.nthIndex !== undefined ? item.nthIndex : 1) - 1;
     if (idx >= 0 && idx < elements.length) {
-      (elements[idx] as HTMLElement).click();
+      elements[idx].click();
     }
   }
 }
@@ -145,6 +150,67 @@ export function canProcessItem(item: ClickItem): boolean {
 export function processItem(item: ClickItem): void {
   if (canProcessItem(item)) {
     clickElement(item);
+  }
+}
+
+function applyJitter(ms: number): number {
+  return ms * (1 + (Math.random() * 0.4 - 0.2));
+}
+
+export async function clickAllElements(
+  elements: HTMLElement[],
+  itemIntervalMs: number,
+  spacing: ClickSpacing,
+  instantTarget: InstantClickTarget | undefined,
+  jitter: boolean | undefined,
+  shouldStop: () => boolean,
+  onIntervalCreated?: (id: number, resolve: () => void) => void,
+): Promise<void> {
+  const count = elements.length || 1;
+
+  switch (spacing) {
+    case 'instant': {
+      switch (instantTarget) {
+        case 'beginning': {
+          elements.forEach((el) => el.click());
+          return;
+        }
+        case 'middle': {
+          setTimeout(
+            () => {
+              elements.forEach((el) => el.click());
+            },
+            (itemIntervalMs * elements.length) / 2,
+          );
+          return;
+        }
+        case 'end': {
+          setTimeout(() => {
+            elements.forEach((el) => el.click());
+          }, itemIntervalMs * elements.length);
+          return;
+        }
+      }
+      return;
+    }
+    case 'evenly': {
+      const perInstanceMs = jitter ? applyJitter(itemIntervalMs / count) : itemIntervalMs / count;
+      let idx = 0;
+      return new Promise<void>((resolve) => {
+        const id = timer.setInterval(() => {
+          if (shouldStop() || idx >= elements.length) {
+            timer.clearInterval(id);
+            resolve();
+            return;
+          }
+          elements[idx % elements.length].click();
+          idx++;
+        }, perInstanceMs);
+        if (onIntervalCreated) {
+          onIntervalCreated(id, resolve);
+        }
+      });
+    }
   }
 }
 
@@ -169,8 +235,25 @@ export function startClicker() {
           const itemIntervalMs =
             item.interval && !isNaN(parseFloat(item.interval)) ? parseFloat(item.interval) * 1000 : globalIntervalMs;
 
-          const id = timer.setInterval(() => processItem(item), itemIntervalMs);
-          state.itemIntervalIds.push(id);
+          if (item.matchType === 'all') {
+            const elements = getMatchedElements(item);
+            if (elements.length > 0) {
+              clickAllElements(
+                elements,
+                itemIntervalMs,
+                item.spacing || 'evenly',
+                item.instantTarget,
+                item.jitter,
+                () => false,
+                (id) => {
+                  state.itemIntervalIds.push(id);
+                },
+              );
+            }
+          } else {
+            const id = timer.setInterval(() => processItem(item), itemIntervalMs);
+            state.itemIntervalIds.push(id);
+          }
         }
       });
     } else {
@@ -180,18 +263,36 @@ export function startClicker() {
           if (!state.isRunning || state.sequenceStopFlag || mySequenceId !== state.sequenceId) break;
           const item = items[i];
           if (item.enabled && canProcessItem(item)) {
-            clickElement(item);
             processedAny = true;
             const itemIntervalMs =
               item.interval && !isNaN(parseFloat(item.interval)) ? parseFloat(item.interval) * 1000 : globalIntervalMs;
 
             browser.storage.local.set({ activeSequenceItemId: item.id, activeSequenceItemStart: Date.now() });
 
-            await new Promise<void>((resolve) => {
-              state.currentSequenceResolve = resolve;
-              state.currentSequenceTimer = timer.setTimeout(resolve, itemIntervalMs);
-            });
-            if (state.currentSequenceResolve) state.currentSequenceResolve = null;
+            if (item.matchType === 'all') {
+              const elements = getMatchedElements(item);
+              if (elements.length > 0) {
+                await clickAllElements(
+                  elements,
+                  itemIntervalMs,
+                  item.spacing || 'evenly',
+                  item.instantTarget,
+                  item.jitter,
+                  () => !state.isRunning || state.sequenceStopFlag || mySequenceId !== state.sequenceId,
+                  (id, resolve) => {
+                    state.currentSequenceIntervalId = id;
+                    state.currentSequenceResolve = resolve;
+                  },
+                );
+              }
+            } else {
+              clickElement(item);
+              await new Promise<void>((resolve) => {
+                state.currentSequenceResolve = resolve;
+                state.currentSequenceTimer = timer.setTimeout(resolve, itemIntervalMs);
+              });
+              if (state.currentSequenceResolve) state.currentSequenceResolve = null;
+            }
           }
         }
         if (!processedAny) {
@@ -213,6 +314,10 @@ export function stopClicker() {
   if (state.currentSequenceTimer) {
     timer.clearTimeout(state.currentSequenceTimer);
     state.currentSequenceTimer = null;
+  }
+  if (state.currentSequenceIntervalId) {
+    timer.clearInterval(state.currentSequenceIntervalId);
+    state.currentSequenceIntervalId = null;
   }
   if (state.currentSequenceResolve) {
     state.currentSequenceResolve();
