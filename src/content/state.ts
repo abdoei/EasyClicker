@@ -21,6 +21,7 @@ export const state = {
   pageOverlayEl: null as HTMLElement | null,
   globalInterval: 1,
   globalStartTime: 0,
+  showFeedback: true,
   rafId: null as number | null,
   overlayPresets: [] as Preset[],
   overlayCurrentPresetId: 'default',

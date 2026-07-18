@@ -18,6 +18,9 @@ browser.storage.onChanged.addListener((changes: Record<string, { newValue?: unkn
   if (changes.runMode && changes.runMode.newValue) {
     state.currentRunMode = changes.runMode.newValue as string;
   }
+  if (changes.showFeedback !== undefined) {
+    state.showFeedback = changes.showFeedback.newValue !== false;
+  }
   if (changes.activeSequenceItemId) {
     state.activeSequenceItemId = (changes.activeSequenceItemId.newValue as string | null) ?? null;
   }
@@ -93,6 +96,7 @@ browser.storage.local
     'interval',
     'startTime',
     'runMode',
+    'showFeedback',
     'activeSequenceItemId',
     'activeSequenceItemStart',
     'presets',
@@ -106,6 +110,7 @@ browser.storage.local
     if (res.interval) state.globalInterval = parseFloat(res.interval) || 1;
     state.globalStartTime = res.startTime || Date.now();
     state.currentRunMode = res.runMode || 'sequence';
+    state.showFeedback = res.showFeedback !== false;
     state.activeSequenceItemId = res.activeSequenceItemId || null;
     state.activeSequenceItemStart = res.activeSequenceItemStart || 0;
     state.overlayPresets = res.presets || [];

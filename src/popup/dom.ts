@@ -16,6 +16,7 @@ export const addUpdateBtn = document.getElementById('addUpdateBtn') as HTMLButto
 export const editIdInput = document.getElementById('editId') as HTMLInputElement;
 export const elementList = document.getElementById('elementList') as HTMLElement;
 export const filterDomainCheckbox = document.getElementById('filterDomain') as HTMLInputElement;
+export const showFeedbackCheckbox = document.getElementById('showFeedback') as HTMLInputElement;
 export const toggleStartStopBtn = document.getElementById('toggleStartStopBtn') as HTMLButtonElement;
 export const openOverlayBtn = document.getElementById('openOverlayBtn') as HTMLButtonElement;
 

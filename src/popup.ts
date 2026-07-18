@@ -17,6 +17,7 @@ import {
   editIdInput,
   elementList,
   filterDomainCheckbox,
+  showFeedbackCheckbox,
   toggleStartStopBtn,
   openOverlayBtn,
   runModeSelect,
@@ -915,6 +916,10 @@ autoStartCheckbox.addEventListener('change', () => {
   browser.storage.local.set({ autoStart: autoStartCheckbox.checked });
 });
 
+showFeedbackCheckbox.addEventListener('change', () => {
+  browser.storage.local.set({ showFeedback: showFeedbackCheckbox.checked });
+});
+
 openOverlayBtn.addEventListener('click', () => {
   try {
     const url = new URL(state.currentTabUrl);
@@ -994,6 +999,7 @@ browser.storage.local
     'interval',
     'autoStart',
     'filterDomain',
+    'showFeedback',
     'isRunning',
     'draftItem',
     'pickedSelector',
@@ -1066,6 +1072,12 @@ browser.storage.local
 
     if (res.filterDomain !== undefined) {
       filterDomainCheckbox.checked = res.filterDomain as boolean;
+    }
+
+    if (res.showFeedback !== undefined) {
+      showFeedbackCheckbox.checked = res.showFeedback as boolean;
+    } else {
+      showFeedbackCheckbox.checked = true;
     }
 
     state.globalStartTime = (res.startTime as number) || Date.now();

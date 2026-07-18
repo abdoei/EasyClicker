@@ -28,6 +28,7 @@ export interface StorageData {
   startTime: number;
   autoStart: boolean;
   filterDomain: boolean;
+  showFeedback: boolean;
   runMode: string;
   overlayDomains: Record<string, boolean>;
   activeSequenceItemId: string | null;

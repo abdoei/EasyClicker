@@ -32,6 +32,7 @@ describe('UI Functions', () => {
       <input type="number" id="interval">
       <input type="checkbox" id="autoStart">
       <input type="checkbox" id="filterDomain">
+      <input type="checkbox" id="showFeedback" checked>
       <input type="text" id="presetNameInput">
       <input type="text" id="presetMatchPatternInput">
 

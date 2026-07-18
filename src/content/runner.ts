@@ -3,6 +3,88 @@ import { state } from './state';
 import { matchPatternToRegExp } from '../utils';
 import { ClickItem, StorageData } from '../types';
 
+let feedbackStyleInjected = false;
+
+function ensureFeedbackStyles(): void {
+  if (feedbackStyleInjected) return;
+  feedbackStyleInjected = true;
+  const style = document.createElement('style');
+  style.id = 'ec-click-feedback-styles';
+  style.textContent = `
+    @keyframes ec-click-ring {
+      0% {
+        transform: translate(-50%, -50%) scale(0.5);
+        opacity: 1;
+        border-width: 4px;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(1.6);
+        opacity: 0;
+        border-width: 1px;
+      }
+    }
+    @keyframes ec-click-glow {
+      0% {
+        opacity: 0.6;
+        box-shadow: 0 0 8px 2px rgba(59, 130, 246, 0.7);
+      }
+      100% {
+        opacity: 0;
+        box-shadow: 0 0 0 0 transparent;
+      }
+    }
+    @keyframes ec-click-flash {
+      0% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function showClickFeedback(el: HTMLElement): void {
+  ensureFeedbackStyles();
+  const rect = el.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const maxDim = Math.max(rect.width, rect.height);
+  const ringSize = Math.max(maxDim / 8, 8);
+
+  const ring = document.createElement('div');
+  Object.assign(ring.style, {
+    position: 'fixed',
+    left: cx + 'px',
+    top: cy + 'px',
+    width: ringSize + 'px',
+    height: ringSize + 'px',
+    borderRadius: '50%',
+    border: '4px solid #3b82f6',
+    pointerEvents: 'none',
+    zIndex: '2147483646',
+    animation: 'ec-click-ring 0.5s ease-out forwards',
+  });
+  document.body.appendChild(ring);
+  setTimeout(() => ring.remove(), 500);
+
+  const glow = document.createElement('div');
+  Object.assign(glow.style, {
+    position: 'fixed',
+    left: rect.left + 'px',
+    top: rect.top + 'px',
+    width: rect.width + 'px',
+    height: rect.height + 'px',
+    borderRadius: '4px',
+    pointerEvents: 'none',
+    zIndex: '2147483646',
+    animation: 'ec-click-glow 0.5s ease-out forwards',
+  });
+  document.body.appendChild(glow);
+  setTimeout(() => glow.remove(), 500);
+}
+
 class WorkerTimer {
   private worker: Worker | null = null;
   private callbacks = new Map<number, () => void>();
@@ -94,7 +176,7 @@ class WorkerTimer {
 
 const timer = new WorkerTimer();
 
-export function clickElement(item: ClickItem): void {
+export function clickElement(item: ClickItem, showFeedback = false): void {
   const finalSelector = item.type === 'any' ? item.selector : item.type + (item.selector || '');
   if (!finalSelector) return;
 
@@ -118,16 +200,21 @@ export function clickElement(item: ClickItem): void {
 
   const matchType = item.matchType || 'first';
 
+  const clickTarget = (el: HTMLElement) => {
+    if (showFeedback) showClickFeedback(el);
+    el.click();
+  };
+
   if (matchType === 'first') {
-    (elements[0] as HTMLElement).click();
+    clickTarget(elements[0] as HTMLElement);
   } else if (matchType === 'last') {
-    (elements[elements.length - 1] as HTMLElement).click();
+    clickTarget(elements[elements.length - 1] as HTMLElement);
   } else if (matchType === 'all') {
-    elements.forEach((el) => (el as HTMLElement).click());
+    elements.forEach((el) => clickTarget(el as HTMLElement));
   } else if (matchType === 'nth') {
     const idx = (item.nthIndex !== undefined ? item.nthIndex : 1) - 1;
     if (idx >= 0 && idx < elements.length) {
-      (elements[idx] as HTMLElement).click();
+      clickTarget(elements[idx] as HTMLElement);
     }
   }
 }
@@ -144,7 +231,7 @@ export function canProcessItem(item: ClickItem): boolean {
 
 export function processItem(item: ClickItem): void {
   if (canProcessItem(item)) {
-    clickElement(item);
+    clickElement(item, state.showFeedback);
   }
 }
 
@@ -155,55 +242,60 @@ export function startClicker() {
   state.sequenceId++;
   const mySequenceId = state.sequenceId;
 
-  browser.storage.local.get(['items', 'interval', 'runMode']).then(async (res: Partial<StorageData>) => {
-    if (mySequenceId !== state.sequenceId) return;
+  browser.storage.local
+    .get(['items', 'interval', 'runMode', 'showFeedback'])
+    .then(async (res: Partial<StorageData>) => {
+      if (mySequenceId !== state.sequenceId) return;
 
-    const items = (res.items || []) as ClickItem[];
-    const globalIntervalMs = (parseFloat(res.interval || '1') || 1) * 1000;
-    const runMode = res.runMode || 'sequence';
-    state.currentRunMode = runMode;
+      const items = (res.items || []) as ClickItem[];
+      const globalIntervalMs = (parseFloat(res.interval || '1') || 1) * 1000;
+      const runMode = res.runMode || 'sequence';
+      state.currentRunMode = runMode;
+      state.showFeedback = res.showFeedback !== false;
 
-    if (runMode === 'parallel') {
-      items.forEach((item) => {
-        if (item.enabled) {
-          const itemIntervalMs =
-            item.interval && !isNaN(parseFloat(item.interval)) ? parseFloat(item.interval) * 1000 : globalIntervalMs;
-
-          const id = timer.setInterval(() => processItem(item), itemIntervalMs);
-          state.itemIntervalIds.push(id);
-        }
-      });
-    } else {
-      while (state.isRunning && !state.sequenceStopFlag && mySequenceId === state.sequenceId) {
-        let processedAny = false;
-        for (let i = 0; i < items.length; i++) {
-          if (!state.isRunning || state.sequenceStopFlag || mySequenceId !== state.sequenceId) break;
-          const item = items[i];
-          if (item.enabled && canProcessItem(item)) {
-            clickElement(item);
-            processedAny = true;
+      if (runMode === 'parallel') {
+        items.forEach((item) => {
+          if (item.enabled) {
             const itemIntervalMs =
               item.interval && !isNaN(parseFloat(item.interval)) ? parseFloat(item.interval) * 1000 : globalIntervalMs;
 
-            browser.storage.local.set({ activeSequenceItemId: item.id, activeSequenceItemStart: Date.now() });
+            const id = timer.setInterval(() => processItem(item), itemIntervalMs);
+            state.itemIntervalIds.push(id);
+          }
+        });
+      } else {
+        while (state.isRunning && !state.sequenceStopFlag && mySequenceId === state.sequenceId) {
+          let processedAny = false;
+          for (let i = 0; i < items.length; i++) {
+            if (!state.isRunning || state.sequenceStopFlag || mySequenceId !== state.sequenceId) break;
+            const item = items[i];
+            if (item.enabled && canProcessItem(item)) {
+              clickElement(item, state.showFeedback);
+              processedAny = true;
+              const itemIntervalMs =
+                item.interval && !isNaN(parseFloat(item.interval))
+                  ? parseFloat(item.interval) * 1000
+                  : globalIntervalMs;
 
+              browser.storage.local.set({ activeSequenceItemId: item.id, activeSequenceItemStart: Date.now() });
+
+              await new Promise<void>((resolve) => {
+                state.currentSequenceResolve = resolve;
+                state.currentSequenceTimer = timer.setTimeout(resolve, itemIntervalMs);
+              });
+              if (state.currentSequenceResolve) state.currentSequenceResolve = null;
+            }
+          }
+          if (!processedAny) {
             await new Promise<void>((resolve) => {
               state.currentSequenceResolve = resolve;
-              state.currentSequenceTimer = timer.setTimeout(resolve, itemIntervalMs);
+              state.currentSequenceTimer = timer.setTimeout(resolve, 1000);
             });
             if (state.currentSequenceResolve) state.currentSequenceResolve = null;
           }
         }
-        if (!processedAny) {
-          await new Promise<void>((resolve) => {
-            state.currentSequenceResolve = resolve;
-            state.currentSequenceTimer = timer.setTimeout(resolve, 1000);
-          });
-          if (state.currentSequenceResolve) state.currentSequenceResolve = null;
-        }
       }
-    }
-  });
+    });
 }
 
 export function stopClicker() {
